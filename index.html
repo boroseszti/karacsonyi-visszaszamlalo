@@ -1,0 +1,755 @@
+<!DOCTYPE html>
+<html lang="hu">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Adventi visszaszámláló</title>
+<style>
+  :root {
+    --night: #102b2a;
+    --pine: #173c36;
+    --pine-light: #24574b;
+    --cream: #fff8e9;
+    --muted: #d8e6db;
+    --gold: #e7c77d;
+    --gold-light: #f7e7b5;
+    --red: #a94f49;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; width: 100%; min-height: 100%; }
+  body {
+    min-height: 100vh;
+    display: grid;
+    place-items: center;
+    padding: 18px;
+    overflow-x: hidden;
+    color: var(--cream);
+    font-family: Georgia, 'Times New Roman', serif;
+    background:
+      radial-gradient(ellipse at 50% 0%, rgba(233, 215, 164, .14), transparent 48%),
+      linear-gradient(145deg, #0d2527 0%, #163b35 55%, #102b2a 100%);
+  }
+  .scene {
+    width: min(100%, 900px);
+    position: relative;
+    isolation: isolate;
+  }
+  .glow {
+    position: absolute;
+    inset: 9% 12%;
+    z-index: -1;
+    border-radius: 50%;
+    background: rgba(235, 205, 132, .12);
+    filter: blur(55px);
+  }
+  .card {
+    --countdown-font-color: #fff8e9;
+    position: relative;
+    overflow: hidden;
+    padding: clamp(24px, 5vw, 48px) clamp(18px, 5vw, 52px) 25px;
+    text-align: center;
+    border: 1px solid rgba(239, 218, 164, .55);
+    border-radius: 25px;
+    background: linear-gradient(155deg, rgba(28, 69, 60, .97), rgba(13, 39, 39, .97));
+    box-shadow: 0 18px 55px rgba(0, 0, 0, .35), inset 0 0 35px rgba(255,255,255,.035);
+  }
+  .card::before, .card::after {
+    content: '✦'; position: absolute; color: rgba(247, 231, 181, .62);
+    font-size: 19px; animation: twinkle 3s ease-in-out infinite;
+  }
+  .card::before { top: 24px; left: 28px; }
+  .card::after { top: 43px; right: 33px; animation-delay: 1.2s; }
+  .sound-toggle {
+    position: absolute;
+    z-index: 6;
+    top: 12px;
+    right: 14px;
+    width: 36px;
+    height: 36px;
+    display: grid;
+    place-items: center;
+    padding: 0;
+    border: 1px solid rgba(231,199,125,.62);
+    border-radius: 50%;
+    color: var(--cream);
+    background: rgba(5, 25, 26, .48);
+    cursor: pointer;
+    transition: background .2s, transform .2s, opacity .2s;
+  }
+  .sound-toggle:hover:not(:disabled) { background: rgba(255,255,255,.17); transform: scale(1.06); }
+  .sound-toggle:focus-visible { outline: 2px solid var(--gold-light); outline-offset: 3px; }
+  .sound-toggle:disabled { opacity: .48; cursor: not-allowed; }
+  .sound-toggle svg { width: 19px; height: 19px; display: block; }
+  .sound-toggle[aria-pressed="true"] { color: var(--gold-light); background: rgba(231,199,125,.16); }
+  .garland {
+    height: 24px;
+    position: absolute;
+    top: 0; left: 8%; right: 8%;
+    border-top: 2px solid rgba(222, 207, 159, .68);
+    border-radius: 50% 50% 0 0;
+  }
+  .bulb {
+    position: absolute; top: -3px; width: 8px; height: 12px; border-radius: 50%;
+    background: var(--gold-light); box-shadow: 0 0 11px 3px rgba(247,231,181,.52);
+  }
+  .bulb:nth-child(1) { left: 9%; }
+  .bulb:nth-child(2) { left: 28%; background: #d98b78; box-shadow: 0 0 10px 3px rgba(217,139,120,.4); }
+  .bulb:nth-child(3) { left: 50%; }
+  .bulb:nth-child(4) { left: 72%; background: #d98b78; box-shadow: 0 0 10px 3px rgba(217,139,120,.4); }
+  .bulb:nth-child(5) { right: 9%; }
+  .eyebrow {
+    margin: 3px 0 11px;
+    color: var(--countdown-font-color);
+    font: 600 11px/1.4 Arial, sans-serif;
+    letter-spacing: .28em;
+    text-transform: uppercase;
+  }
+  h1 {
+    margin: 0 auto 10px;
+    max-width: 760px;
+    color: var(--countdown-font-color);
+    font-size: clamp(28px, 5.3vw, 53px);
+    font-weight: 500;
+    line-height: 1.08;
+    text-wrap: balance;
+    text-shadow: 0 3px 15px rgba(0,0,0,.2);
+  }
+  .subtitle {
+    margin: 0 auto 30px;
+    color: var(--countdown-font-color);
+    font: 14px/1.5 Arial, sans-serif;
+    letter-spacing: .035em;
+  }
+  .countdown {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: clamp(8px, 2vw, 17px);
+    max-width: 710px;
+    margin: 0 auto;
+  }
+  .unit {
+    min-width: 0;
+    padding: clamp(13px, 2.8vw, 22px) 6px 15px;
+    border: 1px solid rgba(231, 199, 125, .5);
+    border-radius: 15px;
+    background: linear-gradient(180deg, rgba(255,255,255,.09), rgba(255,255,255,.035));
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.07), 0 8px 18px rgba(0,0,0,.12);
+  }
+  .number {
+    display: block;
+    color: var(--countdown-font-color);
+    font: 600 clamp(30px, 6.7vw, 62px)/1.05 Arial, sans-serif;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: -.055em;
+    text-shadow: 0 2px 12px rgba(231,199,125,.15);
+  }
+  .unit-label {
+    display: block;
+    margin-top: 9px;
+    color: var(--countdown-font-color);
+    font: 11px/1.2 Arial, sans-serif;
+    letter-spacing: .16em;
+    text-transform: uppercase;
+  }
+  .message {
+    min-height: 25px;
+    margin: 24px 0 0;
+    color: var(--countdown-font-color);
+    font-size: 17px;
+    font-style: italic;
+  }
+  .bottom-row {
+    display: flex; align-items: center; justify-content: center; gap: 12px;
+    margin-top: 22px;
+  }
+  .sprig { color: #a9c5a5; font-size: 21px; opacity: .8; }
+  .edit-button {
+    border: 1px solid rgba(231,199,125,.55);
+    border-radius: 999px;
+    padding: 9px 16px;
+    color: var(--cream);
+    background: rgba(255,255,255,.07);
+    font: 12px Arial, sans-serif;
+    cursor: pointer;
+    transition: background .2s, transform .2s;
+  }
+  .edit-button:hover { background: rgba(255,255,255,.15); transform: translateY(-1px); }
+  .settings {
+    display: none;
+    max-width: 620px;
+    margin: 19px auto 0;
+    padding: 18px;
+    border: 1px solid rgba(231,199,125,.4);
+    border-radius: 16px;
+    background: rgba(5, 25, 26, .48);
+    text-align: left;
+    font-family: Arial, sans-serif;
+  }
+  .settings.open { display: block; }
+  .settings h2 { margin: 0 0 13px; color: var(--gold-light); font: 600 14px Arial,sans-serif; }
+  .field-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .field { display: flex; flex-direction: column; gap: 6px; }
+  .field.full { grid-column: 1 / -1; }
+  .field label { color: var(--muted); font-size: 11px; }
+  .field input, .field select {
+    width: 100%; min-width: 0; padding: 10px 11px;
+    border: 1px solid rgba(231,199,125,.38); border-radius: 8px;
+    color: #173c36; background: #fffaf0; font: 14px Arial,sans-serif;
+  }
+  .field input[type="color"] { height: 42px; padding: 4px; cursor: pointer; }
+  .field input[type="file"] { padding: 7px; color: var(--cream); background: rgba(255,255,255,.07); }
+  .field input[type="file"]::file-selector-button {
+    margin-right: 9px; padding: 7px 10px; border: 0; border-radius: 6px;
+    color: #17352f; background: var(--gold-light); font: 600 11px Arial,sans-serif; cursor: pointer;
+  }
+  .background-status { margin: 0; color: #d5e0d7; font: 11px/1.4 Arial,sans-serif; }
+  .settings-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 13px; }
+  .settings-actions button {
+    border: 0; border-radius: 8px; padding: 9px 13px;
+    color: #17352f; background: var(--gold-light); font: 600 12px Arial,sans-serif; cursor: pointer;
+  }
+  .settings-actions .secondary { color: var(--cream); background: rgba(255,255,255,.13); border: 1px solid rgba(255,255,255,.2); }
+  .hint { margin: 10px 0 0; color: #b8ccc0; font: 10px/1.45 Arial,sans-serif; }
+  .audio-status { margin: 0; color: #d5e0d7; font: 11px/1.4 Arial,sans-serif; }
+  #uploadedAudio { display: none; }
+  .snow {
+    position: absolute; inset: -20px 0 0; z-index: 3; overflow: hidden; pointer-events: none;
+  }
+  .flake {
+    position: absolute; top: -15px; color: rgba(255,255,255,.72);
+    user-select: none; animation: fall linear infinite;
+    text-shadow: 0 0 7px rgba(255,255,255,.35);
+  }
+  .flake:nth-child(1) { left: 7%; animation-duration: 10s; animation-delay: -4s; font-size: 11px; }
+  .flake:nth-child(2) { left: 19%; animation-duration: 14s; animation-delay: -8s; font-size: 15px; }
+  .flake:nth-child(3) { left: 35%; animation-duration: 12s; animation-delay: -2s; font-size: 9px; }
+  .flake:nth-child(4) { left: 62%; animation-duration: 15s; animation-delay: -10s; font-size: 13px; }
+  .flake:nth-child(5) { left: 78%; animation-duration: 11s; animation-delay: -5s; font-size: 10px; }
+  .flake:nth-child(6) { left: 92%; animation-duration: 16s; animation-delay: -12s; font-size: 14px; }
+  @keyframes fall { from { transform: translateY(-10px) translateX(0) rotate(0); } to { transform: translateY(570px) translateX(25px) rotate(180deg); } }
+  @keyframes twinkle { 0%,100% { opacity: .45; transform: scale(.85); } 50% { opacity: 1; transform: scale(1.15); } }
+  @media (max-width: 520px) {
+    body { padding: 10px; }
+    .card { border-radius: 19px; padding-top: 36px; }
+    .subtitle { margin-bottom: 21px; font-size: 12px; }
+    .unit { border-radius: 11px; padding-top: 14px; padding-bottom: 12px; }
+    .unit-label { font-size: 9px; letter-spacing: .1em; }
+    .field-grid { grid-template-columns: 1fr; }
+    .field.full { grid-column: auto; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
+  }
+</style>
+</head>
+<body>
+  <main class="scene">
+    <div class="glow"></div>
+    <div class="snow" aria-hidden="true">
+      <span class="flake">❄</span><span class="flake">✧</span><span class="flake">❄</span>
+      <span class="flake">✦</span><span class="flake">❄</span><span class="flake">✧</span>
+    </div>
+    <section class="card" aria-label="Adventi visszaszámláló">
+      <div class="garland" aria-hidden="true">
+        <i class="bulb"></i><i class="bulb"></i><i class="bulb"></i><i class="bulb"></i><i class="bulb"></i>
+      </div>
+      <button class="sound-toggle" id="soundToggle" type="button" aria-label="Hang bekapcsolása" aria-pressed="false" title="Hang bekapcsolása" disabled>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M11 5 6 9H3v6h3l5 4V5Z"></path>
+          <path d="m17 9 5 6"></path>
+          <path d="m22 9-5 6"></path>
+        </svg>
+      </button>
+      <p class="eyebrow">❄ A várakozás varázsa ❄</p>
+      <h1 id="heading">Karácsonyig hátralévő idő</h1>
+      <p class="subtitle" id="subtitle">Már csak ennyit kell aludni… vagy éppen várni.</p>
+      <div class="countdown" aria-live="off">
+        <div class="unit"><span class="number" id="days">026</span><span class="unit-label">nap</span></div>
+        <div class="unit"><span class="number" id="hours">00</span><span class="unit-label">óra</span></div>
+        <div class="unit"><span class="number" id="minutes">00</span><span class="unit-label">perc</span></div>
+        <div class="unit"><span class="number" id="seconds">00</span><span class="unit-label">másodperc</span></div>
+      </div>
+      <p class="message" id="message">Gyúlnak a fények, közeledik az ünnep!</p>
+      <audio id="uploadedAudio" preload="metadata" loop></audio>
+      <div class="bottom-row">
+        <span class="sprig" aria-hidden="true">❧</span>
+        <button class="edit-button" id="toggleSettings" type="button" aria-expanded="false">⚙ Beállítások</button>
+        <span class="sprig" aria-hidden="true">❧</span>
+      </div>
+      <section class="settings" id="settings" aria-label="Visszaszámláló beállításai">
+        <h2>A visszaszámláló szerkesztése</h2>
+        <div class="field-grid">
+          <div class="field full">
+            <label for="titleInput">Főcím</label>
+            <input id="titleInput" type="text" maxlength="70" value="Karácsonyig hátralévő idő">
+          </div>
+          <div class="field">
+            <label for="dateInput">Céldátum</label>
+            <input id="dateInput" type="date" value="2026-12-24">
+          </div>
+          <div class="field">
+            <label for="timeInput">Időpont</label>
+            <input id="timeInput" type="time" value="00:00">
+          </div>
+          <div class="field full">
+            <label for="subtitleInput">Kísérőszöveg</label>
+            <input id="subtitleInput" type="text" maxlength="100" value="Már csak ennyit kell aludni… vagy éppen várni.">
+          </div>
+          <div class="field">
+            <label for="backgroundTheme">Háttérhangulat</label>
+            <select id="backgroundTheme">
+              <option value="forest">Fenyőerdő – klasszikus</option>
+              <option value="night">Havas téli éjszaka</option>
+              <option value="wine">Karácsonyi bordó</option>
+              <option value="cocoa">Mézeskalács-meleg</option>
+              <option value="berry">Téli ibolya</option>
+              <option value="custom">Saját háttérszín</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="backgroundColor">Saját háttérszín</label>
+            <input id="backgroundColor" type="color" value="#173c36" aria-label="Saját háttérszín kiválasztása">
+          </div>
+          <div class="field full">
+            <label for="fontColorInput">Betűszín (főcím, feliratok és számok)</label>
+            <input id="fontColorInput" type="color" value="#fff8e9" aria-label="Betűszín kiválasztása">
+          </div>
+          <div class="field full">
+            <label for="backgroundImage">Saját háttérkép feltöltése</label>
+            <input id="backgroundImage" type="file" accept="image/*">
+            <p class="background-status" id="backgroundStatus">Nincs feltöltött kép. A háttérhangulat vagy a saját szín lesz látható.</p>
+            <div class="settings-actions" style="margin-top:4px">
+              <button type="button" class="secondary" id="removeBackgroundImage">Feltöltött kép eltávolítása</button>
+            </div>
+          </div>
+          <div class="field full">
+            <label for="audioFile">Saját hang vagy zene feltöltése (MP3, WAV, OGG stb.)</label>
+            <input id="audioFile" type="file" accept="audio/*">
+            <p class="audio-status" id="audioStatus">Nincs feltöltött hang. Feltöltés után a jobb felső hangszóró ikonnal kapcsolhatod be és ki.</p>
+            <div class="settings-actions" style="margin-top:4px">
+              <button type="button" class="secondary" id="removeAudio">Feltöltött hang eltávolítása</button>
+            </div>
+          </div>
+        </div>
+        <div class="settings-actions">
+          <button type="button" id="saveSettings">Mentés és alkalmazás</button>
+          <button type="button" class="secondary" id="resetSettings">Alapbeállítás</button>
+          <button type="button" class="secondary" id="closeSettings">Bezárás</button>
+        </div>
+        <p class="hint">A visszaszámláló a megadott dátumig és időpontig számol. Az időpont a megnyitó eszköz helyi ideje szerint értendő. A feltöltött kép és hang ebben a böngészőben tárolódik. A hang nem indul el automatikusan: a látogató a jobb felső hangszóró ikonra kattintva kapcsolhatja be és ki.</p>
+      </section>
+    </section>
+  </main>
+<script>
+(() => {
+  const DEFAULTS = {
+    title: 'Karácsonyig hátralévő idő',
+    date: '2026-12-24',
+    time: '00:00',
+    subtitle: 'Már csak ennyit kell aludni… vagy éppen várni.',
+    backgroundTheme: 'forest',
+    backgroundColor: '#173c36',
+    fontColor: '#fff8e9',
+    backgroundImage: ''
+  };
+  const BACKGROUNDS = {
+    forest: 'linear-gradient(155deg, rgba(28, 69, 60, .97), rgba(13, 39, 39, .98))',
+    night: 'linear-gradient(145deg, #263f61 0%, #172b49 55%, #101d35 100%)',
+    wine: 'linear-gradient(145deg, #713b46 0%, #4b2938 58%, #291b2e 100%)',
+    cocoa: 'linear-gradient(145deg, #72543a 0%, #4b3529 58%, #2b211d 100%)',
+    berry: 'linear-gradient(145deg, #55436e 0%, #352b50 58%, #211d38 100%)'
+  };
+  const $ = (id) => document.getElementById(id);
+  let settings = { ...DEFAULTS };
+  let target = new Date(2026, 11, 24, 0, 0, 0);
+  let pendingBackgroundImage;
+  let currentAudioUrl = null;
+  let audioDatabasePromise = null;
+
+  function updateBackgroundStatus(hasImage, message) {
+    $('backgroundStatus').textContent = message || (hasImage
+      ? 'Saját kép van beállítva. Mentés után ez jelenik meg háttérként.'
+      : 'Nincs feltöltött kép. A háttérhangulat vagy a saját szín lesz látható.');
+  }
+
+  function applyBackground(source = settings) {
+    const card = document.querySelector('.card');
+    if (source.backgroundImage) {
+      card.style.background = `linear-gradient(rgba(7, 22, 25, .66), rgba(7, 22, 25, .78)), url("${source.backgroundImage}") center / cover no-repeat`;
+      return;
+    }
+    if (source.backgroundTheme === 'custom') {
+      const color = /^#[0-9a-f]{6}$/i.test(source.backgroundColor) ? source.backgroundColor : DEFAULTS.backgroundColor;
+      card.style.background = `linear-gradient(155deg, ${color} 0%, #102b2a 100%)`;
+      return;
+    }
+    card.style.background = BACKGROUNDS[source.backgroundTheme] || BACKGROUNDS.forest;
+  }
+
+  function applyFontColor(source = settings) {
+    const color = /^#[0-9a-f]{6}$/i.test(source.fontColor || '') ? source.fontColor : DEFAULTS.fontColor;
+    document.querySelector('.card').style.setProperty('--countdown-font-color', color);
+  }
+
+  function syncBackgroundControls() {
+    $('backgroundTheme').value = settings.backgroundTheme || DEFAULTS.backgroundTheme;
+    $('backgroundColor').value = settings.backgroundColor || DEFAULTS.backgroundColor;
+    $('backgroundImage').value = '';
+    updateBackgroundStatus(Boolean(settings.backgroundImage));
+  }
+
+  // A hangfájlt IndexedDB tárolja, mert a localStorage méretkorlátja
+  // túl alacsony lehet egy hangfájl biztonságos mentéséhez.
+  function openAudioDatabase() {
+    if (audioDatabasePromise) return audioDatabasePromise;
+    audioDatabasePromise = new Promise((resolve, reject) => {
+      if (!('indexedDB' in window)) {
+        reject(new Error('Ebben a böngészőben nem érhető el a helyi hangtárolás.'));
+        return;
+      }
+      const request = indexedDB.open('AdventiVisszaszamlaloDB', 1);
+      request.onupgradeneeded = () => {
+        const db = request.result;
+        if (!db.objectStoreNames.contains('media')) db.createObjectStore('media');
+      };
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error || new Error('Nem sikerült megnyitni a hangtárolót.'));
+    });
+    return audioDatabasePromise;
+  }
+
+  async function saveAudioFile(file) {
+    const db = await openAudioDatabase();
+    return new Promise((resolve, reject) => {
+      const transaction = db.transaction('media', 'readwrite');
+      transaction.objectStore('media').put({ blob: file, name: file.name, type: file.type || 'audio/mpeg' }, 'uploadedAudio');
+      transaction.oncomplete = resolve;
+      transaction.onerror = () => reject(transaction.error || new Error('A hangfájl mentése nem sikerült.'));
+      transaction.onabort = () => reject(transaction.error || new Error('A hangfájl mentése megszakadt.'));
+    });
+  }
+
+  async function readAudioFile() {
+    const db = await openAudioDatabase();
+    return new Promise((resolve, reject) => {
+      const transaction = db.transaction('media', 'readonly');
+      const request = transaction.objectStore('media').get('uploadedAudio');
+      request.onsuccess = () => resolve(request.result || null);
+      request.onerror = () => reject(request.error || new Error('A mentett hangfájl nem olvasható.'));
+    });
+  }
+
+  async function deleteAudioFile() {
+    const db = await openAudioDatabase();
+    return new Promise((resolve, reject) => {
+      const transaction = db.transaction('media', 'readwrite');
+      transaction.objectStore('media').delete('uploadedAudio');
+      transaction.oncomplete = resolve;
+      transaction.onerror = () => reject(transaction.error || new Error('A hangfájl eltávolítása nem sikerült.'));
+    });
+  }
+
+  function setSoundToggle(isOn) {
+    const button = $('soundToggle');
+    button.setAttribute('aria-pressed', String(isOn));
+    button.setAttribute('aria-label', isOn ? 'Hang kikapcsolása' : 'Hang bekapcsolása');
+    button.title = isOn ? 'Hang kikapcsolása' : 'Hang bekapcsolása';
+    button.innerHTML = isOn
+      ? '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4V5Z"></path><path d="M16 9a5 5 0 0 1 0 6"></path><path d="M19 6a9 9 0 0 1 0 12"></path></svg>'
+      : '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4V5Z"></path><path d="m17 9 5 6"></path><path d="m22 9-5 6"></path></svg>';
+  }
+
+  function showAudio(blob, filename) {
+    if (currentAudioUrl) URL.revokeObjectURL(currentAudioUrl);
+    currentAudioUrl = URL.createObjectURL(blob);
+    const player = $('uploadedAudio');
+    player.pause();
+    player.src = currentAudioUrl;
+    player.loop = true;
+    player.load();
+    $('soundToggle').disabled = false;
+    setSoundToggle(false);
+    $('audioStatus').textContent = filename
+      ? `Feltöltött hang: ${filename}. A jobb felső hangszóró ikonnal kapcsolhatod be és ki.`
+      : 'A feltöltött hang készen áll. A jobb felső hangszóró ikonnal kapcsolhatod be és ki.';
+  }
+
+  function hideAudio(message = 'Nincs feltöltött hang. Feltöltés után a jobb felső hangszóró ikonnal kapcsolhatod be és ki.') {
+    const player = $('uploadedAudio');
+    player.pause();
+    player.removeAttribute('src');
+    player.load();
+    $('soundToggle').disabled = true;
+    setSoundToggle(false);
+    $('audioStatus').textContent = message;
+    if (currentAudioUrl) {
+      URL.revokeObjectURL(currentAudioUrl);
+      currentAudioUrl = null;
+    }
+  }
+
+  async function toggleSound() {
+    const player = $('uploadedAudio');
+    if (!player.src) return;
+    if (player.paused) {
+      try {
+        await player.play();
+        setSoundToggle(true);
+      } catch (error) {
+        setSoundToggle(false);
+        $('audioStatus').textContent = 'A hang nem indítható el. Kattints újra a hangszóró ikonra.';
+      }
+    } else {
+      player.pause();
+      setSoundToggle(false);
+    }
+  }
+
+  async function loadSavedAudio() {
+    try {
+      const savedAudio = await readAudioFile();
+      if (savedAudio && savedAudio.blob) showAudio(savedAudio.blob, savedAudio.name);
+      else hideAudio();
+    } catch (error) {
+      hideAudio('A mentett hang nem tölthető be ebben a környezetben. Újra feltöltheted a hangfájlt.');
+    }
+  }
+
+  function loadSettings() {
+    try {
+      const saved = localStorage.getItem('adventiVisszaszamlaloSettings');
+      if (saved) settings = { ...DEFAULTS, ...JSON.parse(saved) };
+    } catch (e) { settings = { ...DEFAULTS }; }
+    $('titleInput').value = settings.title;
+    $('dateInput').value = settings.date;
+    $('timeInput').value = settings.time;
+    $('subtitleInput').value = settings.subtitle;
+    syncBackgroundControls();
+    $('fontColorInput').value = settings.fontColor || DEFAULTS.fontColor;
+    applySettings();
+  }
+
+  function applySettings() {
+    $('heading').textContent = settings.title || DEFAULTS.title;
+    $('subtitle').textContent = settings.subtitle || '';
+    const [year, month, day] = settings.date.split('-').map(Number);
+    const [hour, minute] = settings.time.split(':').map(Number);
+    target = new Date(year, month - 1, day, hour, minute, 0);
+    if (!Number.isFinite(target.getTime())) target = new Date(2026, 11, 24, 0, 0, 0);
+    applyBackground();
+    applyFontColor();
+  }
+
+  function tick() {
+    const remaining = target.getTime() - Date.now();
+    if (remaining <= 0) {
+      $('days').textContent = '000';
+      $('hours').textContent = '00';
+      $('minutes').textContent = '00';
+      $('seconds').textContent = '00';
+      $('message').textContent = 'Megérkezett a várva várt pillanat! ✨';
+      return;
+    }
+    const totalSeconds = Math.floor(remaining / 1000);
+    const days = Math.floor(totalSeconds / 86400);
+    const hours = Math.floor((totalSeconds % 86400) / 3600);
+    const minutes = Math.floor((totalSeconds % 3600) / 60);
+    const seconds = totalSeconds % 60;
+    $('days').textContent = String(days).padStart(3, '0');
+    $('hours').textContent = String(hours).padStart(2, '0');
+    $('minutes').textContent = String(minutes).padStart(2, '0');
+    $('seconds').textContent = String(seconds).padStart(2, '0');
+    $('message').textContent = 'Gyúlnak a fények, közeledik az ünnep!';
+  }
+
+  function closePanel() {
+    $('settings').classList.remove('open');
+    $('toggleSettings').setAttribute('aria-expanded', 'false');
+  }
+
+  function compressImage(file) {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onerror = () => reject(new Error('A képfájl nem olvasható.'));
+      reader.onload = () => {
+        const image = new Image();
+        image.onerror = () => reject(new Error('A feltöltött fájl nem felismerhető képként.'));
+        image.onload = () => {
+          const maxWidth = 1600;
+          const maxHeight = 1200;
+          const scale = Math.min(1, maxWidth / image.width, maxHeight / image.height);
+          const canvas = document.createElement('canvas');
+          canvas.width = Math.max(1, Math.round(image.width * scale));
+          canvas.height = Math.max(1, Math.round(image.height * scale));
+          const context = canvas.getContext('2d');
+          context.fillStyle = '#173c36';
+          context.fillRect(0, 0, canvas.width, canvas.height);
+          context.drawImage(image, 0, 0, canvas.width, canvas.height);
+          resolve(canvas.toDataURL('image/jpeg', 0.80));
+        };
+        image.src = reader.result;
+      };
+      reader.readAsDataURL(file);
+    });
+  }
+
+  $('toggleSettings').addEventListener('click', () => {
+    const isOpen = $('settings').classList.toggle('open');
+    $('toggleSettings').setAttribute('aria-expanded', String(isOpen));
+  });
+
+  $('soundToggle').addEventListener('click', toggleSound);
+  $('uploadedAudio').addEventListener('play', () => setSoundToggle(true));
+  $('uploadedAudio').addEventListener('pause', () => setSoundToggle(false));
+
+  $('backgroundTheme').addEventListener('change', () => {
+    pendingBackgroundImage = '';
+    $('backgroundImage').value = '';
+    const preview = {
+      ...settings,
+      backgroundTheme: $('backgroundTheme').value,
+      backgroundColor: $('backgroundColor').value,
+      backgroundImage: ''
+    };
+    updateBackgroundStatus(false);
+    applyBackground(preview);
+  });
+
+  $('backgroundColor').addEventListener('input', () => {
+    $('backgroundTheme').value = 'custom';
+    pendingBackgroundImage = '';
+    $('backgroundImage').value = '';
+    const preview = { ...settings, backgroundTheme: 'custom', backgroundColor: $('backgroundColor').value, backgroundImage: '' };
+    updateBackgroundStatus(false);
+    applyBackground(preview);
+  });
+
+  $('fontColorInput').addEventListener('input', () => {
+    applyFontColor({ ...settings, fontColor: $('fontColorInput').value });
+  });
+
+  $('backgroundImage').addEventListener('change', async (event) => {
+    const file = event.target.files && event.target.files[0];
+    if (!file) return;
+    if (!file.type.startsWith('image/')) {
+      alert('Kérlek, képfájlt válassz!');
+      event.target.value = '';
+      return;
+    }
+    if (file.size > 12 * 1024 * 1024) {
+      alert('A kép legfeljebb 12 MB lehet.');
+      event.target.value = '';
+      return;
+    }
+    try {
+      pendingBackgroundImage = await compressImage(file);
+      updateBackgroundStatus(true, `Kiválasztva: ${file.name}. A kép előnézete megjelenik; a véglegesítéshez kattints a Mentés és alkalmazás gombra.`);
+      applyBackground({ ...settings, backgroundImage: pendingBackgroundImage });
+    } catch (error) {
+      alert(error.message || 'Nem sikerült feldolgozni a képet.');
+      event.target.value = '';
+    }
+  });
+
+  $('removeBackgroundImage').addEventListener('click', () => {
+    pendingBackgroundImage = '';
+    $('backgroundImage').value = '';
+    updateBackgroundStatus(false);
+    applyBackground({
+      ...settings,
+      backgroundTheme: $('backgroundTheme').value,
+      backgroundColor: $('backgroundColor').value,
+      backgroundImage: ''
+    });
+  });
+
+  $('audioFile').addEventListener('change', async (event) => {
+    const file = event.target.files && event.target.files[0];
+    if (!file) return;
+    if (!file.type.startsWith('audio/')) {
+      alert('Kérlek, hangfájlt válassz!');
+      event.target.value = '';
+      return;
+    }
+    if (file.size > 15 * 1024 * 1024) {
+      alert('A hangfájl legfeljebb 15 MB lehet.');
+      event.target.value = '';
+      return;
+    }
+    $('audioStatus').textContent = 'A hangfájl mentése folyamatban…';
+    $('soundToggle').disabled = true;
+    try {
+      await saveAudioFile(file);
+      showAudio(file, file.name);
+    } catch (error) {
+      alert(error.message || 'Nem sikerült elmenteni a hangfájlt.');
+      $('audioStatus').textContent = 'A feltöltés nem sikerült. Próbálkozz kisebb hangfájllal vagy másik böngészővel.';
+      event.target.value = '';
+    }
+  });
+
+  $('removeAudio').addEventListener('click', async () => {
+    try {
+      await deleteAudioFile();
+      hideAudio();
+      $('audioFile').value = '';
+    } catch (error) {
+      alert(error.message || 'Nem sikerült eltávolítani a hangfájlt.');
+    }
+  });
+
+  $('saveSettings').addEventListener('click', () => {
+    const chosenDate = $('dateInput').value;
+    const chosenTime = $('timeInput').value;
+    if (!chosenDate || !chosenTime) {
+      alert('Kérlek, add meg a céldátumot és az időpontot is!');
+      return;
+    }
+    settings = {
+      title: $('titleInput').value.trim() || DEFAULTS.title,
+      date: chosenDate,
+      time: chosenTime,
+      subtitle: $('subtitleInput').value.trim(),
+      backgroundTheme: $('backgroundTheme').value,
+      backgroundColor: $('backgroundColor').value,
+      fontColor: $('fontColorInput').value,
+      backgroundImage: pendingBackgroundImage === undefined ? (settings.backgroundImage || '') : pendingBackgroundImage
+    };
+    try {
+      localStorage.setItem('adventiVisszaszamlaloSettings', JSON.stringify(settings));
+    } catch (e) {
+      alert('A beállítások mentése nem sikerült. Próbálj kisebb képet feltölteni, vagy távolítsd el a képet.');
+      return;
+    }
+    pendingBackgroundImage = undefined;
+    applySettings();
+    syncBackgroundControls();
+    tick();
+    closePanel();
+  });
+
+  $('resetSettings').addEventListener('click', async () => {
+    settings = { ...DEFAULTS };
+    pendingBackgroundImage = undefined;
+    try { await deleteAudioFile(); } catch (e) {}
+    hideAudio();
+    $('audioFile').value = '';
+    try { localStorage.removeItem('adventiVisszaszamlaloSettings'); } catch (e) {}
+    $('titleInput').value = settings.title;
+    $('dateInput').value = settings.date;
+    $('timeInput').value = settings.time;
+    $('subtitleInput').value = settings.subtitle;
+    $('fontColorInput').value = settings.fontColor;
+    syncBackgroundControls();
+    applySettings();
+    tick();
+  });
+
+  $('closeSettings').addEventListener('click', closePanel);
+  loadSettings();
+  loadSavedAudio();
+  tick();
+  setInterval(tick, 1000);
+})();
+</script></body>
+</html>
